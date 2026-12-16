@@ -43,3 +43,22 @@ src/
 ├── main.jsx         # Application entry point
 └── index.css        # Global styles
 ```
+
+## Browserless smoke check (Playwright)
+
+`scripts/browserless-smoke.js` is the project's Playwright workflow and it runs on Browserless managed browsers instead of a local Chromium. It connects over CDP, opens a public page, and prints the HTTP status and page title.
+
+1. **Create a token:** open the [Browserless dashboard](https://browserless.io/account/) and copy your API token.
+2. **Add it to `.env`** (git-ignored, see `.env.example`):
+   ```bash
+   BROWSERLESS_TOKEN=your_token_here
+   ```
+   For one shell session only: `$env:BROWSERLESS_TOKEN = 'your_token_here'`.
+3. **Run the check:**
+   ```bash
+   npm run smoke:browserless
+   # check a different page
+   npm run smoke:browserless -- https://vite.dev/
+   ```
+
+The token is read from `BROWSERLESS_TOKEN` and is deliberately not `VITE_`-prefixed, so it never reaches the client bundle. Set `BROWSERLESS_ENDPOINT` to use another region (defaults to `wss://production-sfo.browserless.io`). No local browser binaries are needed: `playwright-core` connects to the browser running on Browserless.
