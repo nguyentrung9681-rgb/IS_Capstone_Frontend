@@ -10,7 +10,11 @@ import { AuthContext } from '@/context/authContextInstance';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getStoredAuth()?.user || null);
-  const [isLoading, setIsLoading] = useState(() => Boolean(getStoredAuth()?.accessToken));
+  // Only block UI if we have a token without cached user info
+  const [isLoading, setIsLoading] = useState(() => {
+    const stored = getStoredAuth();
+    return Boolean(stored?.accessToken && !stored?.user);
+  });
 
   const syncProfile = useCallback(async () => {
     const stored = getStoredAuth();
@@ -27,9 +31,13 @@ export function AuthProvider({ children }) {
         setUser(profile);
         setStoredAuth({ ...stored, user: profile });
       }
-    } catch {
-      clearStoredAuth();
-      setUser(null);
+    } catch (err) {
+      // Only clear session if server explicitly rejected auth (401/403), not on transient network/cold-start timeout
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        clearStoredAuth();
+        setUser(null);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -39,10 +47,10 @@ export function AuthProvider({ children }) {
     syncProfile();
   }, [syncProfile]);
 
-  const login = async (credentials) => {
+  const login = async (credentials, rememberMe = false) => {
     const res = await authApi.login(credentials);
     const payload = res?.data;
-    setStoredAuth(payload);
+    setStoredAuth(payload, rememberMe);
     setUser(payload.user);
     return payload.user;
   };
@@ -50,7 +58,7 @@ export function AuthProvider({ children }) {
   const register = async (data) => {
     const res = await authApi.register(data);
     const payload = res?.data;
-    setStoredAuth(payload);
+    setStoredAuth(payload, false);
     setUser(payload.user);
     return payload.user;
   };
