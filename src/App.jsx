@@ -24,7 +24,13 @@ import { getHomePathForRole } from '@/utils/roleUtils';
 function RootRedirect() {
   const { user, isLoading } = useAuth();
   if (isLoading) {
-    return null;
+    return (
+      <div className="auth-shell">
+        <div className="card" style={{ padding: '24px 32px', color: 'var(--text-secondary)' }}>
+          Đang kết nối máy chủ và khôi phục phiên đăng nhập...
+        </div>
+      </div>
+    );
   }
   return <Navigate to={user ? getHomePathForRole(user.role) : '/login'} replace />;
 }

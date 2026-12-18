@@ -4,22 +4,40 @@ const STORAGE_KEY = 'dronedss_auth';
 
 export function getStoredAuth() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const rawSession = sessionStorage.getItem(STORAGE_KEY);
+    if (rawSession) return JSON.parse(rawSession);
+
+    const rawLocal = localStorage.getItem(STORAGE_KEY);
+    return rawLocal ? JSON.parse(rawLocal) : null;
   } catch {
     return null;
   }
 }
 
-export function setStoredAuth(authData) {
+export function setStoredAuth(authData, rememberMe) {
   if (!authData) {
+    sessionStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_KEY);
     return;
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(authData));
+
+  // Preserve existing storage choice during token refresh if rememberMe is omitted
+  const useLocal =
+    typeof rememberMe === 'boolean'
+      ? rememberMe
+      : Boolean(localStorage.getItem(STORAGE_KEY));
+
+  if (useLocal) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(authData));
+    sessionStorage.removeItem(STORAGE_KEY);
+  } else {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(authData));
+    localStorage.removeItem(STORAGE_KEY);
+  }
 }
 
 export function clearStoredAuth() {
+  sessionStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(STORAGE_KEY);
 }
 
@@ -27,6 +45,7 @@ const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
 
 const axiosClient = axios.create({
   baseURL,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -65,7 +84,11 @@ axiosClient.interceptors.response.use(
               .post(
                 `${baseURL}/auth/refresh`,
                 { refreshToken: auth.refreshToken },
-                { headers: { 'Content-Type': 'application/json' }, withCredentials: true }
+                {
+                  timeout: 45000,
+                  headers: { 'Content-Type': 'application/json' },
+                  withCredentials: true,
+                }
               )
               .then((res) => {
                 const payload = res.data?.data;
